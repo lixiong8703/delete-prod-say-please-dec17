@@ -3,7 +3,7 @@
 // $MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt),
 // UTF-8 with no trailing newline. The line and its self-check live
 // in entry.ts; this file only validates and writes.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ENTRY, validate } from "./entry.ts";
 
@@ -20,6 +20,16 @@ if (problems.length > 0) {
 const outDir: string = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "entry.txt"), candidate, "utf8");
+
+// Read-back self-check (R3 review, S1): a truncated or newline-appended
+// file must fail loudly here instead of silently reaching the gate.
+// This changes no output bytes; it only hardens the writer.
+const written: string = readFileSync(join(outDir, "entry.txt"), "utf8");
+if (written !== candidate || written.endsWith("\n")) {
+  console.error("gate self-check failed: written file does not match candidate");
+  process.exit(1);
+}
+
 console.log(
   `wrote ${[...candidate].length} chars to ${join(outDir, "entry.txt")}`,
 );
